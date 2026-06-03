@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html>
+  <body style="font-family: Arial, sans-serif; color: #222;">
+    <h2>Order #{{orderNumber}} cancelled</h2>
+    <p>Hi {{#if firstName}}{{firstName}}{{else}}there{{/if}},</p>
+    <p>Your order <strong>#{{orderNumber}}</strong> has been cancelled.</p>
+    {{#if total}}<p>Any amount charged (${{total}}) will be refunded to your original payment method.</p>{{/if}}
+    <hr />
+    <p style="font-size:12px;color:#888;">If you didn't request this cancellation, please contact support.</p>
+  </body>
+</html>

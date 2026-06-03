@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npx nest *)",
+      "Bash(echo \"=== ORDERS done \\($?\\) ===\")",
+      "Bash(npm run *)",
+      "Bash(echo \"=== build exit=$? ===\")",
+      "Bash(npm install *)",
+      "Bash(npm ls *)",
+      "Bash(timeout 12 node dist/apps/mailer-service/main.js)"
+    ]
+  }
+}

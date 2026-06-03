@@ -1,0 +1,103 @@
+# Infrastructure for the microservices: RabbitMQ (message broker) + MongoDB (shared).
+# Start with: npm run infra:up   (docker-compose up -d)
+version: "3.8"
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: ecom-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP protocol — services connect here
+      - "15672:15672"   # Management UI — http://localhost:15672 (guest/guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:7
+    container_name: ecom-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # ── Observability stack ─────────────────────────────────────────────────────
+  # OpenTelemetry Collector: single ingest for traces + metrics from all services
+  # (apps export OTLP to localhost:4318). Fans out: traces→Tempo, metrics→Prometheus.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.105.0
+    container_name: ecom-otel-collector
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP  (services use this)
+      - "8889:8889"   # Prometheus scrape endpoint (collector-exported metrics)
+    depends_on:
+      - tempo
+
+  # Tempo: distributed trace storage, queried by Grafana.
+  tempo:
+    image: grafana/tempo:2.5.0
+    container_name: ecom-tempo
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    ports:
+      - "3200:3200"   # Tempo API
+
+  # Prometheus: scrapes the collector's metrics endpoint.
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: ecom-prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+
+  # Loki: log storage. Services ship JSON logs here via pino-loki (LOKI_URL).
+  loki:
+    image: grafana/loki:3.1.1
+    container_name: ecom-loki
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+
+  # Grafana: single pane — Tempo (traces), Prometheus (metrics), Loki (logs),
+  # pre-wired as datasources so trace_id ↔ logs correlation works out of the box.
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: ecom-grafana
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./observability/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+    ports:
+      - "3001:3000"   # Grafana UI on http://localhost:3001 (gateway uses 3000)
+    depends_on:
+      - tempo
+      - prometheus
+      - loki
+
+volumes:
+  rabbitmq_data:
+  mongo_data:
+  tempo_data:
+  prometheus_data:
+  loki_data:

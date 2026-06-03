@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+  <body style="font-family: Arial, sans-serif; color: #222;">
+    <h2>Your order #{{orderNumber}} has shipped! 🚚</h2>
+    <p>Hi {{#if firstName}}{{firstName}}{{else}}there{{/if}}, your order is on its way.</p>
+    {{#if tracking}}
+    <p>
+      Carrier: <strong>{{tracking.carrier}}</strong><br />
+      Tracking number: <strong>{{tracking.number}}</strong>
+    </p>
+    {{#if tracking.url}}<p><a href="{{tracking.url}}">Track with carrier</a></p>{{/if}}
+    {{/if}}
+    <p>
+      <a href="{{trackingUrl}}"
+         style="background:#4f46e5;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;">
+        View order
+      </a>
+    </p>
+  </body>
+</html>
